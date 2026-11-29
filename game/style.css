@@ -1,6 +1,6 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: #2b2118; font-family: 'Arial Black', Arial, sans-serif; }
-#app { width: 1280px; margin: 0 auto; }
+#app { width: 100%; max-width: 1280px; margin: 0 auto; }
 #topbar {
   display: flex; align-items: center; gap: 18px;
   background: #1d1a16; color: #ffd23e; padding: 10px 16px;
@@ -15,7 +15,7 @@ body { background: #2b2118; font-family: 'Arial Black', Arial, sans-serif; }
 }
 #banner.win { background: #1e8e2e; color: #fff; }
 #banner.lose { background: #c02818; color: #fff; }
-#cv { display: block; background: #ffeec2; cursor: crosshair; }
+#cv { display: block; width: 100%; height: auto; background: #ffeec2; cursor: crosshair; }
 #challenges { display: flex; gap: 8px; padding: 10px 0 4px; }
 #challenges button {
   flex: 1; padding: 10px; font-size: 17px; font-family: 'Arial Black', Arial, sans-serif;
@@ -33,3 +33,18 @@ body { background: #2b2118; font-family: 'Arial Black', Arial, sans-serif; }
 .key { font-size: 11px; background: #1d1a16; color: #ffd23e; padding: 2px 6px; border-radius: 4px; font-family: Arial, sans-serif; }
 #help { color: #cbb98f; font-family: Arial, sans-serif; font-size: 14px; padding-bottom: 12px; text-align: center; }
 #selftest { color: #fff; font-family: monospace; font-size: 14px; padding: 8px; background: #111; }
+/* Small screens: the whole game must stay visible and playable at
+   800x600. The canvas keeps its 1280x720 internal resolution and
+   scales down with CSS (input still maps via getBoundingClientRect). */
+@media (max-width: 900px) {
+  #topbar { gap: 8px; padding: 6px 10px; }
+  #hud-title { font-size: 19px; }
+  #hud-goal { font-size: 13px; }
+  #hud-stats { font-size: 12px; }
+  #challenges { flex-wrap: nowrap; padding: 6px 0 2px; }
+  #challenges button { font-size: 12px; padding: 8px 4px; }
+  #toolbar { flex-wrap: nowrap; padding: 4px 0 6px; }
+  #toolbar button { font-size: 11px; padding: 8px 2px; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; }
+  #banner { font-size: 26px; top: 200px; padding: 10px 20px; }
+  #help { font-size: 11px; padding-bottom: 4px; }
+}

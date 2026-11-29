@@ -30,7 +30,7 @@
   const hudStats = document.getElementById('hud-stats');
   const banner = document.getElementById('banner');
 
-  let world, boxes = [], tnts = [], ball = null, craneX = 300, towerLinks = [];
+  let world, boxes = [], tnts = [], ball = null, craneX = 300, towerLinks = [], chainGroups = [];
   let tool = 'ball';
   let challenge = params.get('challenge') || 'tower';
   let tntLeft = 3, swings = 0, swingsMax = 99, timeLeft = 60;
@@ -76,7 +76,11 @@
     }
     list.links = [];
     for (let f = 0; f < floors - 1; f++) {
-      list.links.push(...linkBoxes(list[f], list[f + 1], 0.5));
+      // Tag the inter-floor links so a fast ball can sever a whole joint
+      // (see stepOnce): kind 'link' + the joint index between the floors.
+      const grp = linkBoxes(list[f], list[f + 1], 0.5);
+      for (const s of grp) { s.kind = 'link'; s.joint = f; }
+      list.links.push(...grp);
     }
     return list;
   }
@@ -84,14 +88,21 @@
   function buildScene(name) {
     challenge = name;
     world = makeWorld(W, H, GROUND);
-    boxes = []; tnts = []; damage = 0; brokenSeen = 0; towerLinks = [];
+    // Less damping than the engine default (0.992) so a pulled-back ball
+    // keeps its speed through the swing instead of dying mid-arc.
+    world.damping = 0.997;
+    boxes = []; tnts = []; damage = 0; brokenSeen = 0; towerLinks = []; chainGroups = [];
     won = false; lost = false; running = true; started = false;
     swings = 0; steps = 0;
     const c = CHALLENGES[name];
     timeLeft = c.time; tntLeft = c.tnt; swingsMax = c.swings;
-    const CRANE_X = { tower: 620, chain: 550, deadeye: 700, free: 500 };
+    // Crane per mode, so the ball's arc crosses its target: tower crane
+    // sits left of the tower, deadeye crane left of the gold scaffold.
+    const CRANE_X = { tower: 700, chain: 550, deadeye: 620, free: 500 };
     craneX = CRANE_X[name] || 300;
-    ball = world.addBall(craneX, 90, 300, 30);
+    // Long chain (420): the ball's rest point is low enough that the
+    // bottom of its swing overlaps the tower's lower two-thirds.
+    ball = world.addBall(craneX, 90, 420, 30);
 
     if (name === 'tower') {
       const t = buildTower(780, GROUND, 8, 92, 46, 0.9);
@@ -101,31 +112,49 @@
       boxes.push(world.addBox(960, GROUND - 23, 80, 46, { strength: 0.9 }));
     } else if (name === 'chain') {
       // Three structures in a row: small tower, domino row, wall.
-      const t = buildTower(600, GROUND, 3, 80, 44, 0.9);
+      // The tower is 4 floors so a ball hit mid-tower severs a low joint
+      // and the top falls right onto the dominoes. The dominoes start
+      // closer to the tower and the wall is tall narrow slabs (they tip
+      // over when pushed; flat wide boxes only slide).
+      const t = buildTower(600, GROUND, 4, 80, 44, 0.9);
       towerLinks = t.links;
       boxes = boxes.concat(t);
+      const doms = [];
       for (let i = 0; i < 5; i++) {
-        boxes.push(world.addBox(720 + i * 52, GROUND - 40, 26, 80, { strength: 0.9, color: '#d8a04a' }));
+        doms.push(world.addBox(700 + i * 52, GROUND - 40, 26, 80, { strength: 0.9, color: '#d8a04a' }));
       }
-      const px = 1020;
-      boxes.push(world.addBox(px - 92, GROUND - 22, 88, 44, { strength: 0.9 }));
-      boxes.push(world.addBox(px, GROUND - 22, 88, 44, { strength: 0.9 }));
-      boxes.push(world.addBox(px + 92, GROUND - 22, 88, 44, { strength: 0.9 }));
+      boxes = boxes.concat(doms);
+      const px = 1000;
+      const wall = [
+        world.addBox(px - 46, GROUND - 44, 46, 88, { strength: 0.9 }),
+        world.addBox(px, GROUND - 44, 46, 88, { strength: 0.9 }),
+        world.addBox(px + 46, GROUND - 44, 46, 88, { strength: 0.9 }),
+      ];
+      boxes = boxes.concat(wall);
+      // The 3 structures, for the win check: a structure is down when
+      // at least half its blocks have moved from their start spot.
+      chainGroups = [
+        { list: t, need: 2 },
+        { list: doms, need: 3 },
+        { list: wall, need: 2 },
+      ];
       // Remember starting positions for the win check.
       for (const b of boxes) { const cc = boxCenter(b); b.homeX = cc.x; b.homeY = cc.y; }
     } else if (name === 'deadeye') {
-      // Scaffold holding the gold block high up (linked frame).
-      const s0 = world.addBox(900, GROUND - 23, 90, 46, { strength: 0.9 });
-      const s1 = world.addBox(900, GROUND - 70, 90, 46, { strength: 0.9 });
-      const s2 = world.addBox(900, GROUND - 117, 90, 46, { strength: 0.9 });
-      const s3 = world.addBox(900, GROUND - 164, 90, 46, { strength: 0.9 });
-      const gold = world.addBox(900, GROUND - 212, 70, 44, { strength: 0.16, color: '#e8b800', gold: true });
-      linkBoxes(s0, s1, 0.9); linkBoxes(s1, s2, 0.9); linkBoxes(s2, s3, 0.9);
-      linkBoxes(s3, gold, 0.16);
-      boxes.push(s0, s1, s2, s3, gold);
+      // Short scaffold: the gold block sits where the ball's arc passes
+      // at full speed (low on the arc, near the bottom). The old tall
+      // scaffold put the gold high on the arc where the ball is nearly
+      // stopped, so it could never break. The gold is fragile (0.08) so
+      // one clean hit shatters it.
+      const s0 = world.addBox(800, GROUND - 23, 90, 46, { strength: 0.9 });
+      const s1 = world.addBox(800, GROUND - 70, 90, 46, { strength: 0.9 });
+      const gold = world.addBox(800, GROUND - 117, 70, 44, { strength: 0.08, color: '#e8b800', gold: true });
+      linkBoxes(s0, s1, 0.9);
+      linkBoxes(s1, gold, 0.08);
+      boxes.push(s0, s1, gold);
       boxes.push(world.addBox(1080, GROUND - 23, 80, 46, { strength: 0.9 }));
       boxes.push(world.addBox(1080, GROUND - 70, 80, 46, { strength: 0.9 }));
-      linkBoxes(boxes[5], boxes[6], 0.9);
+      linkBoxes(boxes[3], boxes[4], 0.9);
     } else {
       // Free play yard: a tower, a row of blocks, a wall.
       const t = buildTower(520, GROUND, 4, 88, 46, 0.5);
@@ -158,13 +187,21 @@
       for (const b of tower) if (b.shattered || boxCenter(b).y > 520) down++;
       if (down >= 7) return endGame(true, 'TOWER DOWN! FLATTENED!');
     } else if (challenge === 'chain') {
-      let moved = 0;
-      for (const b of boxes) {
-        if (b.shattered) { moved++; continue; }
-        const cc = boxCenter(b);
-        if (Math.abs(cc.x - b.homeX) > 60 || Math.abs(cc.y - b.homeY) > 60) moved++;
+      // Topple ALL 3 structures: each one counts as down when at least
+      // half its blocks have moved (or shattered) from their start spot.
+      // (Counting every single block was unwinnable — one stubborn box
+      // could block the win even after all three structures fell.)
+      let allDown = chainGroups.length === 3;
+      for (const g of chainGroups) {
+        let moved = 0;
+        for (const b of g.list) {
+          if (b.shattered) { moved++; continue; }
+          const cc = boxCenter(b);
+          if (Math.abs(cc.x - b.homeX) > 60 || Math.abs(cc.y - b.homeY) > 60) moved++;
+        }
+        if (moved < g.need) { allDown = false; break; }
       }
-      if (moved >= boxes.length - 1) return endGame(true, 'CHAIN REACTION! ALL 3 DOWN!');
+      if (allDown) return endGame(true, 'CHAIN REACTION! ALL 3 DOWN!');
     } else if (challenge === 'deadeye') {
       const gold = boxes.find((b) => b.gold);
       if (gold && gold.sticks.every((s) => s.broken)) return endGame(true, 'DEAD EYE! GOLD SMASHED!');
@@ -202,7 +239,7 @@
     if (!tnts.length || !running) return;
     for (const t of tnts) {
       const c = boxCenter(t);
-      gameBlast(c.x, c.y, 170, 16);
+      gameBlast(c.x, c.y, 260, 20);
       world.spawnDebris(c.x, c.y, 10);
       for (const p of t.points) p.dead = true;
       for (const s of t.sticks) s.broken = true;
@@ -400,6 +437,14 @@
     ctx.fillRect(pivot.x - 13, JIB_Y - 6, 26, 22);
     ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
     ctx.strokeRect(pivot.x - 13, JIB_Y - 6, 26, 22);
+    // Drag cue above the trolley: grip arrows + DRAG label so a
+    // first-time player can find the crane slide. (The crane drag was
+    // the only way to win before, and nothing in the game mentioned it.)
+    ctx.fillStyle = '#1d1a16';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('◀ DRAG ▶', pivot.x, JIB_Y - 12);
+    ctx.textAlign = 'left';
     // Ball.
     const b = ball.ball;
     const g = ctx.createRadialGradient(b.x - 10, b.y - 12, 4, b.x, b.y, b.radius);
@@ -489,20 +534,35 @@
   function stepOnce() {
     steps++;
     world.step();
-    // A fast ball smashes the GOLD block it touches and kicks dust off
-    // everything else — boxes topple as rigid blocks, they don't melt.
+    // A fast ball smashes what it touches: the GOLD block's own sticks,
+    // and the inter-floor 'link' sticks of a tower. A link hit severs
+    // the WHOLE joint (all 4 links between the same two floors), so the
+    // frame above loses its footing and comes down instead of just
+    // getting dented. (Before this, a full-power swing did 0 damage —
+    // the ball only pushed the tower as a rigid body.)
     const bv = ball.ball;
     const bspeed = Math.hypot(bv.x - bv.px, bv.y - bv.py);
-    if (bspeed > 5 && running) {
+    if (bspeed > 2.5 && running) {
       for (const box of boxes) {
-        if (!box.gold) continue;
         for (const s of box.sticks) {
           if (s.broken || s.kind === 'chain') continue;
+          if (!box.gold && s.kind !== 'link') continue;
           const mx = (s.a.x + s.b.x) / 2, my = (s.a.y + s.b.y) / 2;
-          if (Math.hypot(mx - bv.x, my - bv.y) < bv.radius + 12) {
+          if (Math.hypot(mx - bv.x, my - bv.y) < bv.radius + 40) {
             s.broken = true;
             world.spawnDust(mx, my, 3, '#8a7a5a');
           }
+        }
+      }
+      const hitJoints = new Set();
+      for (const s of world.sticks) {
+        if (s.broken || s.kind !== 'link') continue;
+        const mx = (s.a.x + s.b.x) / 2, my = (s.a.y + s.b.y) / 2;
+        if (Math.hypot(mx - bv.x, my - bv.y) < bv.radius + 40) hitJoints.add(s.joint);
+      }
+      if (hitJoints.size) {
+        for (const s of world.sticks) {
+          if (s.kind === 'link' && hitJoints.has(s.joint)) s.broken = true;
         }
       }
     }
@@ -557,19 +617,19 @@
       // progressive angles (first down, last still up), the wall
       // toppling right, ball mid-swing. Freeze early (18 steps) so
       // dust and debris are still in the air.
-      // boxes: 0-2 tower, 3-7 dominoes, 8-10 wall.
+      // boxes: 0-3 tower, 4-8 dominoes, 9-11 wall.
       placeTnt(600, GROUND - 100); detonate();
       const domAngles = [1.15, 0.85, 0.5, 0.2, 0.05];
       for (let i = 0; i < 5; i++) {
-        const d = boxes[3 + i];
+        const d = boxes[4 + i];
         const c = boxCenter(d);
         tiltBox(d, domAngles[i], c.x, GROUND, 0.045);
       }
       const wallAngles = [0.55, 0.35, 0.2];
       for (let i = 0; i < 3; i++) {
-        const w = boxes[8 + i];
+        const w = boxes[9 + i];
         const c = boxCenter(w);
-        tiltBox(w, wallAngles[i], c.x + 44, GROUND, 0.03);
+        tiltBox(w, wallAngles[i], c.x + 23, GROUND, 0.03);
       }
       world.spawnDust(820, 580, 22, '#8a7a5a');
       world.spawnDust(1010, 580, 14, '#8a7a5a');
@@ -578,12 +638,16 @@
       ball.ball.x = 430; ball.ball.y = 280; ball.ball.px = 415; ball.ball.py = 280;
       for (let i = 0; i < 18; i++) world.step();
     } else if (SHOT === 'deadeye') {
-      ball.ball.x = 540; ball.ball.y = 230; ball.ball.px = 525; ball.ball.py = 230;
-      for (let i = 0; i < 30; i++) world.step();
+      // Ball on the arc just left of the gold, flying right into it.
+      // Freeze 5 steps in, right as it touches the gold — any later
+      // and the ball has bounced up off the impact and away from it.
+      ball.ball.x = 745; ball.ball.y = 500; ball.ball.px = 738; ball.ball.py = 500;
+      for (let i = 0; i < 5; i++) world.step();
     } else {
       // free: ball mid-swing through a full yard, no TNT — keep it dense.
+      // 38 steps so the ball is down among the blocks, not still high.
       ball.ball.x = 420; ball.ball.y = 320; ball.ball.px = 408; ball.ball.py = 320;
-      for (let i = 0; i < 25; i++) world.step();
+      for (let i = 0; i < 38; i++) world.step();
     }
     const broken = world.brokenCount();
     damage = broken;
@@ -669,7 +733,7 @@
       const gold = boxes.find((b) => b.gold);
       const c = boxCenter(gold);
       dbg += ' scaffold gold=(' + Math.round(c.x) + ',' + Math.round(c.y) + ') dmg=' + damage + ' broken=' + world.sticks.filter((s) => s.broken).length + ';';
-      return c.y < 480 && Math.abs(c.x - 900) < 40 && !won;
+      return c.y < 550 && Math.abs(c.x - 800) < 40 && !won;
     });
     t('tower-stands', () => {
       buildScene('tower');
