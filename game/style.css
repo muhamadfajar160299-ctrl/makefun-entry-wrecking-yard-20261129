@@ -1,0 +1,35 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #2b2118; font-family: 'Arial Black', Arial, sans-serif; }
+#app { width: 1280px; margin: 0 auto; }
+#topbar {
+  display: flex; align-items: center; gap: 18px;
+  background: #1d1a16; color: #ffd23e; padding: 10px 16px;
+  border-bottom: 5px solid #c02818;
+}
+#hud-title { font-size: 28px; letter-spacing: 1px; white-space: nowrap; }
+#hud-goal { flex: 1; font-size: 17px; color: #fff; text-align: center; font-family: Arial, sans-serif; font-weight: bold; }
+#hud-stats { font-size: 16px; color: #ffd23e; white-space: nowrap; font-family: Arial, sans-serif; font-weight: bold; }
+#banner {
+  position: absolute; left: 50%; top: 300px; transform: translateX(-50%);
+  font-size: 44px; padding: 14px 34px; z-index: 5; border: 5px solid #fff;
+}
+#banner.win { background: #1e8e2e; color: #fff; }
+#banner.lose { background: #c02818; color: #fff; }
+#cv { display: block; background: #ffeec2; cursor: crosshair; }
+#challenges { display: flex; gap: 8px; padding: 10px 0 4px; }
+#challenges button {
+  flex: 1; padding: 10px; font-size: 17px; font-family: 'Arial Black', Arial, sans-serif;
+  background: #4a4036; color: #ffe9b0; border: 3px solid #2b2118; cursor: pointer;
+}
+#challenges button.active { background: #c02818; color: #fff; }
+#toolbar { display: flex; gap: 8px; padding: 6px 0 10px; }
+#toolbar button {
+  flex: 1; padding: 12px 6px; font-size: 16px; font-family: 'Arial Black', Arial, sans-serif;
+  background: #ffd23e; color: #1d1a16; border: 3px solid #2b2118; cursor: pointer;
+}
+#toolbar button.active { background: #ff9d00; outline: 3px solid #fff; }
+#toolbar button.boom { background: #c02818; color: #fff; }
+#btn-reset { background: #e8e0d0 !important; }
+.key { font-size: 11px; background: #1d1a16; color: #ffd23e; padding: 2px 6px; border-radius: 4px; font-family: Arial, sans-serif; }
+#help { color: #cbb98f; font-family: Arial, sans-serif; font-size: 14px; padding-bottom: 12px; text-align: center; }
+#selftest { color: #fff; font-family: monospace; font-size: 14px; padding: 8px; background: #111; }

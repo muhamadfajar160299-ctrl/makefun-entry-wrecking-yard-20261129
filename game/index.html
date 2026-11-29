@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WRECKING YARD — Smash. Topple. Clear.</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div id="hud-title">WRECKING YARD</div>
+    <div id="hud-goal"></div>
+    <div id="hud-stats"></div>
+  </header>
+  <div id="banner" style="display:none"></div>
+  <canvas id="cv" width="1280" height="720"></canvas>
+  <div id="challenges">
+    <button data-chal="tower" class="active">TOWER DOWN</button>
+    <button data-chal="chain">CHAIN REACTION</button>
+    <button data-chal="deadeye">DEAD EYE</button>
+    <button data-chal="free">FREE PLAY</button>
+  </div>
+  <div id="toolbar">
+    <button data-tool="ball" class="active">🏗️ WRECKING BALL <span class="key">1</span></button>
+    <button data-tool="tnt">🧨 TNT <span class="key">2</span></button>
+    <button data-tool="block">🧱 BLOCK <span class="key">3</span></button>
+    <button data-tool="eraser">🧽 ERASE <span class="key">4</span></button>
+    <button data-tool="boom" class="boom">💥 DETONATE <span class="key">Space</span></button>
+    <button id="btn-reset">↺ RESET</button>
+  </div>
+  <div id="help">Drag the ball back and let go to swing it. Click to place TNT, then DETONATE. Smash the goal — don't just poke it.</div>
+  <div id="selftest" style="display:none"></div>
+</div>
+<script src="engine.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
